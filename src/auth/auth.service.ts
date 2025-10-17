@@ -22,4 +22,19 @@ export class AuthService {
     });
     return userRecord.uid;
   }
+
+  async getAllUsers(): Promise<{ uid: string; email: string }[]> {
+    const users: { uid: string; email: string }[] = [];
+    let nextPageToken: string | undefined;
+
+    do {
+      const listUsersResult = await this.firebaseApp.auth().listUsers(1000, nextPageToken);
+      listUsersResult.users.forEach((userRecord) => {
+        users.push({ uid: userRecord.uid, email: userRecord.email || '' });
+      });
+      nextPageToken = listUsersResult.pageToken;
+    } while (nextPageToken);
+
+    return users;
+  }
 }

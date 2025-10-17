@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Req, Get } from '@nestjs/common';
 import { ChatsService } from './chats.service';
 import { FirebaseAuthGuard } from '../auth/firebase-auth.guard';
 import type { Request } from 'express';
@@ -38,5 +38,20 @@ export class ChatsController {
     const user = req.user as DecodedIdToken;
     await this.chatsService.saveUserFcmToken(user.uid, fcmToken);
     return { success: true };
+  }
+
+  @Get('list')
+  async getUserChats(@Req() req: Request) {
+    const user = req.user as DecodedIdToken;
+    const chats = await this.chatsService.getUserChats(user.uid);
+    return { chats };
+  }
+
+  // fetch messages for a chat
+  @Get('messages/:chatId')
+  async getChatMessages(@Req() req: Request, @Body('chatId') chatId: string) {
+    const user = req.user as DecodedIdToken;
+    const messages = await this.chatsService.getChatMessages(chatId, user.uid);
+    return { messages };
   }
 }

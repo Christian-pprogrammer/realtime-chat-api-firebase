@@ -14,6 +14,21 @@ export class ChatsService {
   }
 
   async createChat(participantUids: string[]): Promise<string> {
+
+    // check if the chat already exists between these participants and return the existing chat ID
+    const chatsRef = this.db.ref('chats');
+    const snapshot = await chatsRef.once('value');
+    const chats = snapshot.val() || {};
+    for (const chatId in chats) {
+      const chat = chats[chatId];
+      const participants = chat.participants || [];
+      if (participants.length === participantUids.length &&
+          participants.every(uid => participantUids.includes(uid))) {
+        console.log('Chat already exists with ID:', chatId);
+        return chatId;
+      }
+    }
+
     const newChatRef = this.db.ref('chats').push();
     await newChatRef.set({
       participants: participantUids,
@@ -54,4 +69,35 @@ export class ChatsService {
     console.log(`Saving FCM token for user ${userUid}: ${fcmToken}`);
       await this.db.ref(`users/${userUid}`).update({ fcmToken });
   }
+
+  async getUserChats(userUid: string): Promise<any[]> {
+    const chatsRef = this.db.ref('chats');
+    const snapshot = await chatsRef.orderByChild(`participants/${userUid}`).equalTo(true).once('value');
+    const chats = snapshot.val() || {};
+    return Object.keys(chats).map(chatId => ({
+      chatId,
+      ...chats[chatId],
+    }));
+  }
+
+  async getChatMessages(chatId: string, userUid: string): Promise<any[]> {
+    console.log(`Fetching messages for chat ${chatId} for user ${userUid}`);
+    const chatRef = this.db.ref(`chats/${chatId}`);
+    const snapshot = await chatRef.once('value');
+    const chat = snapshot.val();
+
+    if (!chat || !chat.participants.includes(userUid)) {
+      return [];
+    }
+
+    const messagesRef = chatRef.child('messages');
+    const messagesSnapshot = await messagesRef.once('value');
+    const messages = messagesSnapshot.val() || {};
+
+    return Object.keys(messages).map(messageId => ({
+      messageId,
+      ...messages[messageId],
+    }));
+  }
+  
 }
